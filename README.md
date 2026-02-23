@@ -4,7 +4,7 @@
 
 Track costs from OpenAI, Anthropic, and other LLM providers with minimal code changes. Get real-time visibility into spending by agent, feature, team, or any dimension you need.
 
-[![Gem Version](https://badge.fury.io/rb/tokenr.svg)](https://rubygems.org/gems/tokenr)
+[![Gem Version](https://badge.fury.io/rb/tokenr-ruby.svg)](https://rubygems.org/gems/tokenr-ruby)
 
 ## Features
 
@@ -18,7 +18,7 @@ Track costs from OpenAI, Anthropic, and other LLM providers with minimal code ch
 
 ```ruby
 # Gemfile
-gem "tokenr"
+gem "tokenr-ruby"
 ```
 
 ```bash
@@ -28,8 +28,10 @@ bundle install
 Or install directly:
 
 ```bash
-gem install tokenr
+gem install tokenr-ruby
 ```
+
+> The gem is named `tokenr-ruby` on RubyGems. Once installed, you `require "tokenr"` as normal.
 
 ## Quickstart
 

@@ -3,7 +3,7 @@
 require_relative "lib/tokenr/version"
 
 Gem::Specification.new do |spec|
-  spec.name    = "tokenr"
+  spec.name    = "tokenr-ruby"
   spec.version = Tokenr::VERSION
   spec.authors = ["Tokenr"]
   spec.email   = ["support@tokenr.co"]
