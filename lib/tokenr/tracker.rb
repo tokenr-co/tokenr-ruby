@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "concurrent"
-
 module Tokenr
   class Tracker
     attr_reader :client, :queue
@@ -52,7 +50,7 @@ module Tokenr
     end
 
     def shutdown
-      @flusher&.shutdown
+      @flusher&.kill
       flush
     end
 
@@ -85,8 +83,13 @@ module Tokenr
 
     def start_flusher
       interval = client.config.flush_interval
-      @flusher = Concurrent::TimerTask.new(execution_interval: interval) { flush }
-      @flusher.execute
+      @flusher = Thread.new do
+        loop do
+          sleep interval
+          flush
+        end
+      end
+      @flusher.abort_on_exception = false
       at_exit { shutdown }
     end
   end

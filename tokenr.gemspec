@@ -25,5 +25,5 @@ Gem::Specification.new do |spec|
   spec.files         = Dir["lib/**/*", "README.md", "LICENSE.txt", "CHANGELOG.md"]
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "concurrent-ruby", "~> 1.2"
+  # No runtime dependencies — uses Ruby stdlib only (Thread, Mutex, Net::HTTP)
 end
