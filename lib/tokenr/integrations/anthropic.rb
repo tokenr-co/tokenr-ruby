@@ -39,7 +39,7 @@ module Tokenr
 
         def messages(model:, messages:, **params)
           start    = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-          response = client.messages(model: model, messages: messages, **params)
+          response = client.messages.create(model: model, messages: messages, **params)
           latency  = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
 
           track_response(model, response, latency)

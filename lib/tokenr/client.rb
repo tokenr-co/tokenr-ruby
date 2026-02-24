@@ -2,6 +2,7 @@
 
 require "net/http"
 require "json"
+require "openssl"
 require "uri"
 
 module Tokenr
@@ -66,9 +67,17 @@ module Tokenr
     def request(method, path, body = nil, params = {})
       uri  = build_uri(path, params)
       http = Net::HTTP.new(uri.host, uri.port)
-      http.use_ssl       = uri.scheme == "https"
-      http.open_timeout  = 5
-      http.read_timeout  = 30
+      http.use_ssl      = uri.scheme == "https"
+      http.open_timeout = 5
+      http.read_timeout = 30
+      if http.use_ssl?
+        # Use VERIFY_PEER with an explicit cert store that has no CRL check flags.
+        # This keeps certificate chain validation while avoiding CRL fetch failures
+        # on servers whose CA certificates have CRL distribution points that are
+        # unreachable or return errors.
+        http.verify_mode = OpenSSL::SSL::VERIFY_PEER
+        http.cert_store  = OpenSSL::X509::Store.new.tap(&:set_default_paths)
+      end
 
       req = build_request(method, uri, body)
       handle_response(http.request(req))

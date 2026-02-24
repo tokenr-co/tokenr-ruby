@@ -34,33 +34,39 @@ module Tokenr
         end
 
         def chat(parameters:)
-          timed { client.chat(parameters: parameters) } do |response, latency_ms|
-            track_chat_response(parameters[:model], response, latency_ms)
-          end
+          start    = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          response = client.chat(parameters: parameters)
+          latency  = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
+          track_chat_response(parameters[:model], response, latency)
+          response
         end
 
         def completions(parameters:)
-          timed { client.completions(parameters: parameters) } do |response, latency_ms|
-            track_chat_response(parameters[:model], response, latency_ms)
-          end
+          start    = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          response = client.completions(parameters: parameters)
+          latency  = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
+          track_chat_response(parameters[:model], response, latency)
+          response
         end
 
         def embeddings(parameters:)
-          timed { client.embeddings(parameters: parameters) } do |response, latency_ms|
-            usage = response.dig("usage")
-            next unless usage
-
+          start    = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          response = client.embeddings(parameters: parameters)
+          latency  = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
+          usage    = response.dig("usage")
+          if usage
             Tokenr.track(
-              model:        parameters[:model],
-              provider:     "openai",
-              input_tokens: usage["prompt_tokens"] || 0,
+              model:         parameters[:model],
+              provider:      "openai",
+              input_tokens:  usage["prompt_tokens"] || 0,
               output_tokens: 0,
-              latency_ms:   latency_ms,
-              agent_id:     agent_id,
-              feature_name: feature_name,
-              tags:         tags
+              latency_ms:    latency,
+              agent_id:      agent_id,
+              feature_name:  feature_name,
+              tags:          tags
             )
           end
+          response
         end
 
         # Pass any other methods straight through to the underlying client.
@@ -73,14 +79,6 @@ module Tokenr
         end
 
         private
-
-        def timed
-          start    = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-          response = yield
-          latency  = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
-          yield response, latency if block_given?
-          response
-        end
 
         def track_chat_response(model, response, latency_ms)
           usage = response.dig("usage")
