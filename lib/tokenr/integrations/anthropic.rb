@@ -2,7 +2,8 @@
 
 module Tokenr
   module Integrations
-    # Wrap an Anthropic client to automatically track costs.
+    # Wrap an Anthropic client to automatically track costs, including
+    # prompt-cache token costs (cache_creation and cache_read).
     #
     # Usage:
     #   require "anthropic"
@@ -42,7 +43,7 @@ module Tokenr
           response = client.messages.create(model: model, messages: messages, **params)
           latency  = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
 
-          track_response(model, response, latency)
+          track_response(response, latency)
           response
         end
 
@@ -56,22 +57,36 @@ module Tokenr
 
         private
 
-        def track_response(model, response, latency_ms)
+        def track_response(response, latency_ms)
           usage = response.usage
           return unless usage
 
+          # Anthropic reports all three token categories separately.
+          # input_tokens = non-cached input only (excludes cache hits and writes).
+          # cache_creation_input_tokens = tokens written to cache this turn.
+          # cache_read_input_tokens = tokens served from cache (billed at ~10% of input rate).
+          cache_write = safe_int(usage, :cache_creation_input_tokens)
+          cache_read  = safe_int(usage, :cache_read_input_tokens)
+
           Tokenr.track(
-            model:         model,
-            provider:      "anthropic",
-            input_tokens:  usage.input_tokens  || 0,
-            output_tokens: usage.output_tokens || 0,
-            latency_ms:    latency_ms,
-            agent_id:      agent_id,
-            feature_name:  feature_name,
-            tags:          tags
+            model:              response.model,
+            provider:           "anthropic",
+            input_tokens:       usage.input_tokens  || 0,
+            output_tokens:      usage.output_tokens || 0,
+            cache_write_tokens: cache_write,
+            cache_read_tokens:  cache_read,
+            latency_ms:         latency_ms,
+            agent_id:           agent_id,
+            feature_name:       feature_name,
+            tags:               tags
           )
         rescue StandardError
           # Never let tracking errors surface to the caller
+        end
+
+        def safe_int(usage, method_name)
+          return 0 unless usage.respond_to?(method_name)
+          (usage.public_send(method_name) || 0).to_i
         end
       end
     end
