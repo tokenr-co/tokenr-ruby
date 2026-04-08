@@ -4,6 +4,7 @@ require "spec_helper"
 
 RSpec.describe Tokenr do
   let(:api_url) { "https://tokenr.co/api/v1/track" }
+  let(:tracked_bodies) { [] }
 
   before do
     Tokenr.configure do |c|
@@ -38,14 +39,16 @@ RSpec.describe Tokenr do
   end
 
   describe ".track" do
-    it "POSTs to the track endpoint with required fields" do
-      stub = stub_request(:post, api_url)
-        .to_return(status: 200, body: '{"id":"req_1"}', headers: { "Content-Type" => "application/json" })
+    before do
+      stub_request(:post, api_url)
+        .to_return { |request| tracked_bodies << JSON.parse(request.body); { status: 200, body: '{"id":"req_1"}' } }
+    end
 
+    it "POSTs to the track endpoint with required fields" do
       Tokenr.track(provider: "openai", model: "gpt-4o", input_tokens: 100, output_tokens: 50)
 
-      expect(stub).to have_been_requested
-      body = JSON.parse(WebMock::RequestRegistry.instance.requested_signatures.last.body)
+      expect(a_request(:post, api_url)).to have_been_made
+      body = tracked_bodies.last
       expect(body["model"]).to eq("gpt-4o")
       expect(body["input_tokens"]).to eq(100)
       expect(body["output_tokens"]).to eq(50)
@@ -64,8 +67,6 @@ RSpec.describe Tokenr do
     it "merges default_tags with per-call tags" do
       Tokenr.configure { |c| c.default_tags = { environment: "test" } }
 
-      stub = stub_request(:post, api_url).to_return(status: 200, body: "{}")
-
       Tokenr.track(
         provider:      "openai",
         model:         "gpt-4o",
@@ -74,17 +75,16 @@ RSpec.describe Tokenr do
         tags:          { feature: "chat" }
       )
 
-      body = JSON.parse(WebMock::RequestRegistry.instance.requested_signatures.last.body)
+      body = tracked_bodies.last
       expect(body["tags"]).to include("environment" => "test", "feature" => "chat")
     end
 
     it "uses default agent_id when none supplied per-call" do
       Tokenr.configure { |c| c.agent_id = "default-agent" }
-      stub = stub_request(:post, api_url).to_return(status: 200, body: "{}")
 
       Tokenr.track(provider: "openai", model: "gpt-4o", input_tokens: 10, output_tokens: 5)
 
-      body = JSON.parse(WebMock::RequestRegistry.instance.requested_signatures.last.body)
+      body = tracked_bodies.last
       expect(body["agent_id"]).to eq("default-agent")
     end
   end
