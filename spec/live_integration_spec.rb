@@ -96,5 +96,39 @@ RSpec.describe "Live integration", :live do
       puts "\n  Anthropic: input=#{raw_input} output=#{raw_output} cache_write=#{raw_cache_write} cache_read=#{raw_cache_read}"
       puts "  Tokenr:    input=#{body['input_tokens']} output=#{body['output_tokens']} cache_write=#{body.fetch('cache_write_tokens', 0)} cache_read=#{body.fetch('cache_read_tokens', 0)}"
     end
+
+    it "extracts cache tokens from a large system prompt" do
+      require "anthropic"
+
+      client = Anthropic::Client.new(api_key: ENV["ANTHROPIC_API_KEY"])
+      tracked = Tokenr::Integrations::Anthropic.wrap(client, agent_id: "live-test")
+
+      # ~5000 tokens of padding to trigger caching
+      big_system = "The quick brown fox jumped over the lazy dog. " * 500
+
+      response = tracked.messages(
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 5,
+        system: [{ type: "text", text: big_system, cache_control: { type: "ephemeral" } }],
+        messages: [{ role: "user", content: "Say hi" }],
+      )
+
+      body = tracked_bodies.last
+      raw_cache_write = (response.usage.respond_to?(:cache_creation_input_tokens) ?
+                          response.usage.cache_creation_input_tokens : 0).to_i
+      raw_cache_read = (response.usage.respond_to?(:cache_read_input_tokens) ?
+                         response.usage.cache_read_input_tokens : 0).to_i
+
+      expect(body.fetch("cache_write_tokens", 0)).to eq(raw_cache_write)
+      expect(body.fetch("cache_read_tokens", 0)).to eq(raw_cache_read)
+
+      total_cache = raw_cache_write + raw_cache_read
+      expect(total_cache).to be > 0,
+        "Expected cache_write or cache_read > 0 with ~5000 token system prompt"
+
+      puts "\n  Anthropic cache test:"
+      puts "    Raw: input=#{response.usage.input_tokens} cache_write=#{raw_cache_write} cache_read=#{raw_cache_read}"
+      puts "    Tokenr: input=#{body['input_tokens']} cache_write=#{body.fetch('cache_write_tokens', 0)} cache_read=#{body.fetch('cache_read_tokens', 0)}"
+    end
   end
 end

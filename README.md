@@ -185,12 +185,33 @@ Tokenr.client.get_costs_by_agent(limit: 20)
 Tokenr.client.get_timeseries(interval: "day")
 ```
 
+## Prompt Caching
+
+Both OpenAI and Anthropic support prompt caching, and the SDK handles it automatically.
+
+**OpenAI** includes cached tokens inside `prompt_tokens`. The SDK reads `prompt_tokens_details["cached_tokens"]` and separates them so Tokenr can price each category at the correct rate.
+
+**Anthropic** reports cache tokens as separate fields (`cache_creation_input_tokens` and `cache_read_input_tokens`). The SDK passes these through directly.
+
+For manual tracking, you can pass cache tokens explicitly:
+
+```ruby
+Tokenr.track(
+  provider:           "anthropic",
+  model:              "claude-sonnet-4-20250514",
+  input_tokens:       500,
+  output_tokens:      200,
+  cache_read_tokens:  8000,
+  cache_write_tokens: 2000,
+)
+```
+
 ## How It Works
 
 1. `Tokenr::Integrations::OpenAI.wrap(client)` returns a thin wrapper around your existing client
 2. After each call the wrapper reads token counts from the response `usage` field
 3. Events are pushed onto an in-process queue and flushed to Tokenr in the background
-4. If tracking fails for any reason, the exception is swallowed — your app is unaffected
+4. If tracking fails for any reason, the exception is swallowed and your app is unaffected
 5. On process exit, `at_exit` flushes any remaining queued events
 
 ## Supported Providers
@@ -211,6 +232,20 @@ Tokenr.client.get_timeseries(interval: "day")
 ```bash
 export TOKENR_TOKEN="your-token-here"
 ```
+
+## Running Tests
+
+```bash
+# Unit and mock tests (no API keys needed)
+bundle exec rspec
+
+# Live integration tests (makes real API calls, costs fractions of a cent)
+OPENAI_API_KEY=sk-... ANTHROPIC_API_KEY=sk-ant-... bundle exec rspec spec/live_integration_spec.rb -fd
+```
+
+The live tests make a real call to each provider, then verify that the token counts in the Tokenr payload match what the provider actually returned. This includes a test that triggers Anthropic prompt caching and confirms cache tokens are extracted correctly.
+
+Note: the live tests require the `ruby-openai` and `anthropic` gems to be installed. They are not in the Gemfile since they are optional runtime dependencies.
 
 ## Security
 
