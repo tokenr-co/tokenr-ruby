@@ -14,13 +14,15 @@ require "spec_helper"
 
 RSpec.describe "Live integration", :live do
   let(:api_url) { "https://tokenr.co/api/v1/track" }
+  let(:tracked_bodies) { [] }
 
   before do
     Tokenr.configure do |c|
       c.api_key = "test-live"
       c.async   = false
     end
-    stub_request(:post, api_url).to_return(status: 200, body: '{"id":1}')
+    stub_request(:post, api_url)
+      .to_return { |request| tracked_bodies << JSON.parse(request.body); { status: 200, body: '{"id":1}' } }
     # Allow real connections to provider APIs
     WebMock.allow_net_connect!(allow: [/openai\.com/, /anthropic\.com/])
   end
@@ -49,7 +51,7 @@ RSpec.describe "Live integration", :live do
       raw_cached = (details["cached_tokens"] || 0).to_i
 
       # What was sent to Tokenr
-      body = JSON.parse(WebMock::RequestRegistry.instance.requested_signatures.last.body)
+      body = tracked_bodies.last
 
       expect(body["input_tokens"]).to eq(raw_prompt - raw_cached)
       expect(body["output_tokens"]).to eq(raw_completion)
@@ -83,7 +85,7 @@ RSpec.describe "Live integration", :live do
                          response.usage.cache_read_input_tokens : 0).to_i
 
       # What was sent to Tokenr
-      body = JSON.parse(WebMock::RequestRegistry.instance.requested_signatures.last.body)
+      body = tracked_bodies.last
 
       expect(body["input_tokens"]).to eq(raw_input)
       expect(body["output_tokens"]).to eq(raw_output)
